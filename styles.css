@@ -44,6 +44,7 @@ button.primary,button.ghost,button.export,#grillSend,#editSend{font:inherit;font
 .preview img{width:220px;border-radius:10px;border:1px solid #e2e8f0;background:#fff}
 .preview figcaption{font-size:.75rem;color:var(--muted);text-align:center}
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal[hidden]{display:none}
 .modal-card{background:#fff;border-radius:18px;padding:20px;max-width:520px;width:100%;max-height:88vh;overflow-y:auto}
 footer{padding:10px;text-align:center;font-size:.75rem;color:var(--muted)}
 
