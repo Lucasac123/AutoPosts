@@ -3,214 +3,292 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#0F766E">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="AutoPosts — Assistente conversacional que transforma painéis científicos e PDFs odontológicos em carrosséis prontos para o Instagram.">
+<meta property="og:title" content="AutoPosts — Estúdio Conversacional de Carrosséis">
+<meta property="og:description" content="Converse com o agente, anexe painéis científicos ou PDFs e gere carrosséis prontos para Instagram em PNG, JPG, PDF ou Canva.">
 <title>AutoPosts</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script>
+  try {
+    if (localStorage.getItem("theme") === "dark") document.documentElement.classList.add("dark");
+  } catch (_) {}
+</script>
 </head>
 <body>
-<header>
-  <div class="brand">
-    <button id="agentAvatarBtn" class="avatar-btn" title="Minha cara — toque para trocar meu avatar" aria-label="Trocar avatar do agente">
-      <span id="agentAvatar" class="agent-avatar js-avatar"></span>
-      <span id="agentStateDot" class="state-dot idle" title="Estou aqui"></span>
-    </button>
-    <div><h1>AutoPosts</h1><p id="modelBadge">Painéis científicos → Instagram</p></div>
-  </div>
-  <button id="btnSettings" class="icon-btn" title="Configurações" aria-label="Configurações">⚙</button>
-</header>
-<div id="workBar" class="work-bar" hidden><span></span></div>
+<div class="app-shell">
+  <!-- Backdrop mobile da sidebar -->
+  <div id="sidebarBackdrop" class="sidebar-backdrop" hidden></div>
 
-<!-- AVATAR: troca pedindo ao agente, por foto sua ou por estilo pronto -->
-<div id="avatarPanel" class="avatar-panel" hidden>
-  <div class="avatar-panel-card">
-    <div class="row avatar-panel-head">
-      <span id="avatarPanelPreview" class="agent-avatar big js-avatar"></span>
-      <div><h3>Minha cara nova</h3><p class="hint" id="avatarDesc">Orbe Muse: gradiente alegre, brilhinhos e rostinho simpático.</p></div>
-      <button id="btnCloseAvatar" class="ghost small">Fechar</button>
+  <!-- Sidebar recolhivel com historico de conversas -->
+  <aside id="sidebar" class="sidebar" aria-label="Conversas e configurações">
+    <div class="sidebar-top">
+      <button id="btnNewChat" type="button" class="btn-new-chat">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>Nova conversa</span>
+      </button>
+      <button id="btnCloseSidebarMobile" type="button" class="icon-ghost mobile-only" aria-label="Fechar menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <label>Pedir ao agente (vale também no chat do grill-me e na edição)
-      <div class="chat-input">
-        <input id="avatarPrompt" type="text" placeholder="Ex.: troque seu avatar para um robô roxo com óculos">
-        <button id="btnAvatarAsk" class="primary">Pedir</button>
+
+    <div class="sidebar-search-wrap">
+      <label class="sr-only" for="convSearch">Buscar conversas</label>
+      <input id="convSearch" type="search" class="sidebar-search" placeholder="Buscar conversas…">
+    </div>
+
+    <div class="sidebar-section-label">Conversas recentes</div>
+    <nav id="convList" class="conv-list" aria-label="Histórico de conversas"></nav>
+
+    <div class="sidebar-footer">
+      <button id="btnSidebarAvatar" type="button" class="sidebar-util-btn">
+        <span class="agent-avatar mini js-avatar"></span>
+        <span>Personalizar avatar</span>
+      </button>
+      <div id="sidebarAuthBox" class="sidebar-auth-box"></div>
+    </div>
+  </aside>
+
+  <!-- Area principal de conversa -->
+  <div class="workspace">
+    <!-- Top bar: 3 zonas limpas -->
+    <header class="topbar">
+      <div class="topbar-zone topbar-left">
+        <button id="btnToggleSidebar" type="button" class="icon-ghost" aria-label="Alternar menu lateral" aria-expanded="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+        </button>
+        <button id="agentAvatarBtn" type="button" class="brand-btn" aria-label="Personalizar avatar do AutoPosts">
+          <span id="agentAvatar" class="agent-avatar small js-avatar"></span>
+          <span class="brand-name">AutoPosts</span>
+        </button>
       </div>
-    </label>
-    <p class="hint">Estilos prontos (toque para aplicar):</p>
-    <div id="avatarPresets" class="avatar-presets"></div>
-    <label>Ou use uma foto sua como meu avatar
-      <input id="avatarUpload" type="file" accept="image/*">
-    </label>
-    <p class="hint">Fica salvo neste aparelho. Para voltar ao original, peça: “volte seu avatar ao normal”.</p>
+
+      <div class="topbar-zone topbar-center">
+        <span id="activeConvTitle" class="conv-title-pill">Nova conversa</span>
+      </div>
+
+      <div class="topbar-zone topbar-right">
+        <button id="btnTheme" type="button" class="icon-ghost" aria-label="Alternar tema claro e escuro" title="Alternar tema">
+          <svg class="icon-sun" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-15.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.07 7.07 1.41-1.41m11.32-11.32 1.41-1.41"/></svg>
+          <svg class="icon-moon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+        <button id="btnTopAuth" type="button" class="btn-top-action">Entrar</button>
+      </div>
+    </header>
+
+    <!-- Scroll principal do chat -->
+    <main id="chatScroll" class="chat-scroll">
+      <!-- Estado zero estilo Muse + Gemini -->
+      <section id="welcomeView" class="welcome-view" aria-label="Início do chat">
+        <button id="welcomeOrbBtn" type="button" class="welcome-orb-btn" aria-label="Trocar aparência do avatar">
+          <span class="agent-avatar hero js-avatar"></span>
+        </button>
+        <h1 class="welcome-title">Qual painel vamos transformar em carrossel hoje?</h1>
+        <p class="welcome-sub">Anexe fotos clínicas ou PDFs, converse naturalmente e receba os slides prontos para publicar.</p>
+
+        <div id="starterGrid" class="starter-grid">
+          <button type="button" class="starter-card" data-starter="attach">
+            <span class="starter-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </span>
+            <span class="starter-title">Converter painel ou PDF</span>
+            <span class="starter-desc">Anexe um arquivo científico para eu ler e estruturar o post</span>
+          </button>
+          <button type="button" class="starter-card" data-starter="halitose">
+            <span class="starter-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10h8M8 14h5"/></svg>
+            </span>
+            <span class="starter-title">Carrossel sobre halitose</span>
+            <span class="starter-desc">Linguagem educativa para pacientes em 6 slides 4:5</span>
+          </button>
+          <button type="button" class="starter-card" data-starter="search">
+            <span class="starter-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </span>
+            <span class="starter-title">Pesquisar evidência na web</span>
+            <span class="starter-desc">Ativar busca online para conferir dados clínicos recentes</span>
+          </button>
+          <button type="button" class="starter-card" data-starter="avatar">
+            <span class="starter-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+            </span>
+            <span class="starter-title">Mudar minha aparência</span>
+            <span class="starter-desc">Escolha um estilo Muse pronto ou envie uma foto sua</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Stream de mensagens da conversa ativa -->
+      <section id="chatStream" class="chat-stream" aria-live="polite" hidden></section>
+    </main>
+
+    <!-- Overlay de arrastar e soltar -->
+    <div id="dropOverlay" class="drop-overlay" hidden>
+      <div class="drop-card">
+        <p>Solte imagens ou PDFs aqui para anexar à conversa</p>
+      </div>
+    </div>
+
+    <!-- Composer flutuante estilo Gemini / Muse -->
+    <div class="composer-dock">
+      <!-- Popover de opcoes do carrossel -->
+      <div id="optionsPopover" class="options-popover" hidden role="dialog" aria-label="Opções do carrossel">
+        <div class="options-head">
+          <h3>Opções do carrossel</h3>
+          <button id="btnCloseOptions" type="button" class="icon-ghost small" aria-label="Fechar opções">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="options-grid">
+          <label>Formato
+            <select id="optSize">
+              <option value="1080x1350">Post 4:5 (1080×1350)</option>
+              <option value="1080x1080">Quadrado (1080×1080)</option>
+              <option value="1080x1920">Story (1080×1920)</option>
+              <option value="1920x1080">Paisagem (1920×1080)</option>
+            </select>
+          </label>
+          <label>Slides
+            <input id="optSlides" type="number" min="1" max="30" value="6">
+          </label>
+          <label>Raciocínio
+            <select id="optReasoning">
+              <option value="rapido">Rápido</option>
+              <option value="equilibrado">Equilibrado</option>
+              <option value="profundo">Profundo</option>
+            </select>
+          </label>
+          <label>Motor visual
+            <select id="optEngine">
+              <option value="auto">Automático (Canva → Próprio)</option>
+              <option value="own">Motor próprio AutoPosts</option>
+              <option value="canva">Canva Connect</option>
+            </select>
+          </label>
+        </div>
+        <div class="options-checks">
+          <label class="check-row"><input id="optWeb" type="checkbox"> <span>Permitir busca na web durante a resposta</span></label>
+          <label class="check-row"><input id="optSwarm" type="checkbox"> <span>Modo swarm (3 IAs em paralelo + juiz)</span></label>
+        </div>
+        <label class="options-bt">Brand template do Canva (opcional)
+          <input id="optBrandTemplate" type="text" placeholder="ID do template (DAM…)">
+        </label>
+      </div>
+
+      <div id="composerBox" class="composer-box">
+        <div id="attachmentTray" class="attachment-tray" hidden></div>
+        <div class="composer-input-row">
+          <label for="chatInput" class="sr-only">Mensagem para o AutoPosts</label>
+          <textarea id="chatInput" rows="1" placeholder="Converse com o AutoPosts, anexe um painel ou peça para gerar…"></textarea>
+        </div>
+        <div class="composer-toolbar">
+          <div class="composer-tools-left">
+            <input id="fileInput" type="file" multiple accept="image/*,application/pdf" hidden>
+            <button id="btnAttach" type="button" class="tool-btn" aria-label="Anexar imagem ou PDF" title="Anexar imagem ou PDF">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              <span>Anexar</span>
+            </button>
+            <button id="btnOptions" type="button" class="tool-btn" aria-expanded="false" aria-controls="optionsPopover">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+              <span id="optionsBadge" class="mono-num">4:5 · 6p</span>
+            </button>
+            <button id="btnQuickGenerate" type="button" class="tool-btn accent-soft" hidden title="Gerar carrossel agora">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 10h8M8 14h5"/></svg>
+              <span>Gerar carrossel</span>
+            </button>
+          </div>
+          <div class="composer-tools-right">
+            <button id="btnSend" type="button" class="send-btn" aria-label="Enviar mensagem">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
-<!-- estado de trabalho do agente -->
-<div id="agentWorking" class="agent-working" hidden>
-  <span class="agent-avatar mini js-avatar working-orb"></span>
-  <span id="agentWorkingText">Pensando…</span>
-  <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-</div>
-
-<nav id="steps">
-  <button data-step="1" class="on">1. Briefing</button>
-  <button data-step="2">2. Grill-me</button>
-  <button data-step="3">3. Geração</button>
-  <button data-step="4">4. Preview & Edição</button>
-</nav>
-
-<main>
-  <!-- PASSO 1: BRIEFING -->
-  <section id="step-1">
-    <h2>Briefing do carrossel</h2>
-    <div class="grid2">
-      <label>Tamanho do design
-        <select id="fSize">
-          <option value="1080x1350" selected>Post 4:5 (1080×1350)</option>
-          <option value="1080x1080">Quadrado (1080×1080)</option>
-          <option value="1080x1920">Story (1080×1920)</option>
-          <option value="1920x1080">Paisagem (1920×1080)</option>
-        </select>
-      </label>
-      <label>Quantidade de slides
-        <input id="fSlides" type="number" min="1" max="30" value="6">
-      </label>
-      <label>Nível de raciocínio da IA
-        <select id="fReasoning">
-          <option value="rapido">Rápido</option>
-          <option value="equilibrado" selected>Equilibrado</option>
-          <option value="profundo">Profundo</option>
-        </select>
-      </label>
-      <label class="check"><input id="fSwarm" type="checkbox"> Modo swarm (3 IAs em paralelo + juiz)</label>
-      <label class="check"><input id="fWeb" type="checkbox"> Permitir que a IA pesquise na web</label>
-    </div>
-    <label>Fotos e arquivos (painéis, PDFs, imagens clínicas)
-      <input id="fFiles" type="file" multiple accept="image/*,application/pdf">
-    </label>
-    <div id="fileList" class="files"></div>
-    <label>Conteúdo / objetivo
-      <textarea id="fBrief" rows="4" placeholder="Ex.: carrossel educativo sobre halitose a partir do painel anexado, público de pacientes."></textarea>
-    </label>
-    <button id="btnToGrill" class="primary">Continuar para o Grill-me →</button>
-  </section>
-
-  <!-- PASSO 2: GRILL-ME -->
-  <section id="step-2" hidden>
-    <h2>Grill-me</h2>
-    <p class="hint">A IA entrevista você até não restar dúvida antes de gerar. Pode pular se o briefing já estiver completo. Dica: dá para pedir “troque seu avatar para um gato de óculos” aqui no chat, e ele troca na hora.</p>
-    <div id="grillChat" class="chat"></div>
-    <div class="chat-input">
-      <input id="grillInput" type="text" placeholder="Responda à IA...">
-      <button id="grillSend">Enviar</button>
-    </div>
-    <div class="row">
-      <button id="grillFinish" class="primary">Briefing suficiente — gerar →</button>
-    </div>
-  </section>
-
-  <!-- PASSO 3: GERAÇÃO -->
-  <section id="step-3" hidden>
-    <h2>Geração</h2>
-    <label>Prompt visual do Canva IA (editable)
-      <textarea id="fDesignPrompt" rows="3" placeholder="Deixe vazio para a IA criar. Ex.: painel científico limpo, verde-água, tipografia grande."></textarea>
-    </label>
-    <p class="hint">☁️ A geração roda na nuvem (Vercel), não neste aparelho: pode fechar o app ou desligar o celular/laptop que o trabalho continua lá. Ao reabrir, ele retoma sozinho.</p>
-    <div class="row">
-      <button id="btnGenerate" class="primary">Gerar estrutura do carrossel</button>
-    </div>
-    <div id="genStatus" class="status" hidden></div>
-    <div id="structure" class="structure"></div>
-    <div id="canvaRow">
-      <label>Brand template do Canva (opcional, para autopreenchimento automático dos textos)
-        <input id="fBrandTemplate" type="text" placeholder="ID do brand template (DAM…)">
-      </label>
-      <div class="row">
-        <button id="btnCanva" class="primary">✨ Criar no Canva (recomendado)</button>
-        <button id="btnOwn" class="ghost">Usar o motor próprio do AutoPosts</button>
-      </div>
-      <p class="hint" id="canvaHint">Com o Canva conectado, o design ganha acabamento profissional e fica editável no seu Canva — sem precisar abrir nada lá fora. <button type="button" id="btnConnectCanva" class="linklike">Conectar o Canva</button></p>
-      <p class="hint">Sem Canva (ou se ele falhar), o motor próprio monta as páginas aqui mesmo e você baixa PNG, JPG ou PDF.</p>
-    </div>
-  </section>
-
-  <!-- PASSO 4: PREVIEW + EDIÇÃO -->
-  <section id="step-4" hidden>
-    <h2>Preview & edição</h2>
-    <div id="preview" class="preview">
-      <p class="hint">As imagens do design aparecem aqui dentro do app.</p>
-    </div>
-    <div class="row" id="exportRow" hidden>
-      <button data-fmt="png" class="export">Exportar PNG</button>
-      <button data-fmt="jpg" class="export">Exportar JPG</button>
-      <button data-fmt="pdf" class="export">Exportar PDF</button>
-    </div>
-    <h3>Editar (a IA ajusta e mostra o novo preview aqui)</h3>
-    <div id="editChat" class="chat"></div>
-    <div class="chat-input">
-      <input id="editInput" type="text" placeholder="Ex.: troque o texto do slide 2 · ou: mude seu avatar para um panda...">
-      <button id="editSend">Enviar edição</button>
-    </div>
-  </section>
-</main>
-
-<!-- CONFIGURAÇÕES -->
-<div id="settings" class="modal" hidden>
+<!-- Modal Avatar -->
+<div id="avatarModal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="avatarModalTitle">
   <div class="modal-card">
-    <h2>Configurações</h2>
-    <p class="hint">Com login feito, as chaves ficam salvas na sua conta (Firebase Firestore) e funcionam em qualquer aparelho, com o celular desligado. Sem login, ficam apenas neste dispositivo (localStorage). Em qualquer caso, é possível cadastrar as mesmas chaves como variáveis de ambiente na Vercel (<code>OPENROUTER_API_KEY</code>, <code>MISTRAL_API_KEY</code>, <code>GEMINI_API_KEY</code>, <code>CANVA_ACCESS_TOKEN</code>).</p>
-    <label>Canva — token de acesso (Canva Connect) · recomendado
-      <input id="kCanva" type="password" placeholder="Token OAuth do Canva">
-    </label>
-    <p class="hint">Recomendado: com o Canva conectado, o AutoPosts cria o design pelo caminho oficial, com visual mais rico e páginas editáveis — e você continua vendo e baixando tudo aqui dentro do app, sem abrir o Canva. Sem o token, o motor próprio do app assume na hora.</p>
-    <p class="hint">Como obter: em canva.com/developers crie um app (Canva Connect), faça OAuth e cole o access token aqui. Escopos: designs, assets, autofill, export.</p>
-    <label>OpenRouter (chave <code>sk-or-…</code>)
-      <input id="kOpenRouter" type="password">
-    </label>
-    <label>Mistral (chave)
-      <input id="kMistral" type="password">
-    </label>
-    <label>Google Gemini (chave)
-      <input id="kGemini" type="password">
-    </label>
-    <label>Groq (chave, opcional — modelos gratuitos rápidos)
-      <input id="kGroq" type="password">
-    </label>
-    <div id="keyStatus" class="status"></div>
-    <div class="row">
-      <button id="btnTest" class="ghost">Testar chaves</button>
-      <button id="btnSaveKeys" class="primary">Salvar</button>
-      <button id="btnCloseSettings" class="ghost">Fechar</button>
+    <div class="modal-head">
+      <div class="avatar-head-preview">
+        <span id="avatarPanelPreview" class="agent-avatar big js-avatar"></span>
+        <div>
+          <h2 id="avatarModalTitle">Aparência do agente</h2>
+          <p id="avatarDesc" class="hint-text">Orbe Muse: gradiente vivo e expressivo.</p>
+        </div>
+      </div>
+      <button id="btnCloseAvatar" type="button" class="icon-ghost" aria-label="Fechar janela de avatar">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body">
+      <label class="field-label">Pedir por descrição (também funciona direto no chat)
+        <div class="inline-field">
+          <input id="avatarPrompt" type="text" placeholder="Ex.: robô roxo com óculos ou dentista azul">
+          <button id="btnAvatarAsk" type="button" class="btn-primary">Aplicar</button>
+        </div>
+      </label>
+
+      <div class="field-label">Estilos prontos</div>
+      <div id="avatarPresets" class="avatar-presets"></div>
+
+      <label class="field-label avatar-upload-field">Ou enviar uma foto
+        <span class="avatar-upload-card">
+          <span class="avatar-upload-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </span>
+          <span class="avatar-upload-copy">
+            <span class="avatar-upload-title">Escolher foto do aparelho</span>
+            <span class="avatar-upload-sub">PNG, JPG ou WebP · recorte automático no orbe</span>
+          </span>
+          <span class="avatar-upload-cta">Enviar foto</span>
+          <input id="avatarUpload" type="file" accept="image/*" class="sr-only">
+        </span>
+      </label>
+    </div>
+
+    <div class="modal-foot">
+      <button id="btnResetAvatar" type="button" class="btn-secondary">Voltar ao original</button>
+      <button id="btnDoneAvatar" type="button" class="btn-primary">Concluir</button>
     </div>
   </div>
 </div>
 
-<footer>
-  <span id="connStatus"></span>
-  <button id="btnAccount" class="ghost small" hidden></button>
-</footer>
-
-<!-- LOGIN -->
-<div id="login" class="modal login" hidden>
-  <div class="modal-card login-card">
-    <span class="agent-avatar big js-avatar"></span>
-    <h2>AutoPosts</h2>
-    <p class="hint">Entre para salvar suas chaves e avatar na nuvem: funcionam em qualquer aparelho, com o celular desligado.</p>
-    <button id="btnGoogle" class="primary btn-google">
-      <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.2 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.7 7.2l7.5 5.8c4.4-4.1 7-10.1 7-17.5z"/><path fill="#FBBC05" d="M10.4 28.7a14.5 14.5 0 0 1 0-9.4l-7.8-6.1a24 24 0 0 0 0 21.6l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.5-5.5l-7.5-5.8c-2.1 1.4-4.8 2.3-8 2.3-6.3 0-11.7-3.7-13.6-8.8l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
-      Entrar com Google
-    </button>
-    <p id="loginError" class="status"></p>
+<!-- Modal Lightbox de Slide -->
+<div id="lightboxModal" class="modal lightbox" hidden role="dialog" aria-modal="true" aria-label="Visualização ampliada do slide">
+  <div class="lightbox-card">
+    <div class="lightbox-head">
+      <span id="lightboxCounter" class="mono-num">Slide 1 / 6</span>
+      <div class="lightbox-actions">
+        <button id="btnLightboxPrev" type="button" class="btn-secondary small" aria-label="Slide anterior">← Anterior</button>
+        <button id="btnLightboxNext" type="button" class="btn-secondary small" aria-label="Próximo slide">Próximo →</button>
+        <button id="btnLightboxClose" type="button" class="icon-ghost" aria-label="Fechar visualização">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="lightbox-stage">
+      <img id="lightboxImg" alt="Preview ampliado do slide">
+    </div>
   </div>
 </div>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
 <script src="firebase-config.js"></script>
-<script src="auth.js"></script>
+<script src="lib/chat-logic.js"></script>
+<script src="lib/pdf-builder.js"></script>
+<script type="module" src="auth.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

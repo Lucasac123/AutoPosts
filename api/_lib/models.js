@@ -1,5 +1,5 @@
 // Fallback de modelos: tenta provedores em ordem e troca em silêncio se um falhar.
-// Provedores gratuitos: OpenRouter (modelos :free), Mistral (tier free), Gemini (tier free).
+// Provedores gratuitos: OpenRouter (modelos :free), Mistral (tier free), Gemini (tier free), Groq.
 
 const OPENROUTER_MODELS = [
   "meta-llama/llama-3.3-70b-instruct:free",
@@ -9,12 +9,9 @@ const OPENROUTER_MODELS = [
   "mistralai/mistral-small-3.2-24b-instruct:free",
 ];
 const MISTRAL_MODELS = ["mistral-small-latest", "open-mistral-nemo"];
-const GEMINI_MODELS = ["gemini-2.0-flash", "gemini-2.0-flash-lite"];
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"];
 const GROQ_MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "qwen-qwq-32b", "deepseek-r1-distill-llama-70b"];
 
-// Rede de segurança extra: a lista gratuita do OpenRouter muda sem aviso,
-// então buscamos a lista atual em tempo de execução (cache em memória por 1h)
-// e somamos à lista fixa. Se a busca falhar, vale a lista fixa.
 let orCache = globalThis.__orFreeModels || null;
 async function fetchOpenRouterFree() {
   if (orCache && Date.now() - orCache.at < 3600_000) return orCache.ids;
@@ -29,18 +26,19 @@ async function fetchOpenRouterFree() {
       .filter((m) => (m.id || "").endsWith(":free"))
       .filter((m) => !m.context_length || m.context_length >= 32000)
       .map((m) => m.id);
-    if (ids.length) { orCache = { at: Date.now(), ids }; globalThis.__orFreeModels = orCache; return ids; }
-  } catch (e) { /* usa a lista fixa abaixo */ }
+    if (ids.length) {
+      orCache = { at: Date.now(), ids };
+      globalThis.__orFreeModels = orCache;
+      return ids;
+    }
+  } catch (e) { /* fallback para lista fixa */ }
   return OPENROUTER_MODELS;
 }
 
-// Memória do último modelo que respondeu: ele abre a fila na próxima chamada
-// (as instâncias serverless são efêmeras; é um melhor-esforço, sem custo).
 function preferredId() { return globalThis.__preferredModel || null; }
 function rememberModel(id) { globalThis.__preferredModel = id; }
 
 function buildCandidates(keys, reasoning) {
-  // reasoning: 'rapido' | 'equilibrado' | 'profundo'
   const cand = [];
   const push = (provider, model, key) => key && cand.push({ provider, model, key });
   if (keys.openrouter) {
@@ -55,8 +53,6 @@ function buildCandidates(keys, reasoning) {
   return cand;
 }
 
-// Candidatos com a lista gratuita atualizada do OpenRouter + preferência
-// pelo último modelo que funcionou (pulado para o fim, sem duplicar).
 async function buildCandidatesAsync(keys, reasoning) {
   const cand = buildCandidates(keys, reasoning);
   if (keys.openrouter) {
@@ -77,36 +73,62 @@ async function buildCandidatesAsync(keys, reasoning) {
   return cand;
 }
 
+function toGeminiParts(content) {
+  if (typeof content === "string") return [{ text: content }];
+  if (!Array.isArray(content)) return [{ text: String(content || "") }];
+  return content.map((c) => {
+    if (c.type === "text") return { text: String(c.text || "") };
+    const url = (c.image_url && c.image_url.url) || c.url;
+    const semi = url ? url.indexOf(";") : -1;
+    const comma = url ? url.indexOf(",") : -1;
+    if (url && url.startsWith("data:") && semi > 5 && comma > semi) {
+      return { inline_data: { mime_type: url.slice(5, semi), data: url.slice(comma + 1) } };
+    }
+    return { text: "[imagem]" };
+  });
+}
+
 function messagesFor(provider, model, messages) {
   if (provider === "gemini") {
-    const sys = messages.filter((m) => m.role === "system").map((m) => m.content).join("\n");
-    const contents = messages
+    const sys = messages
+      .filter((m) => m.role === "system")
+      .map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content)))
+      .join("\n\n");
+    const raw = messages
       .filter((m) => m.role !== "system")
-      .map((m) => {
-        if (typeof m.content === "string") return { role: m.role, parts: [{ text: m.content }] };
-        // conteúdo multimodal [{type:'text'...},{type:'image_url'...}]
-        const parts = m.content.map((c) => {
-          if (c.type === "text") return { text: c.text };
-          const url = (c.image_url && c.image_url.url) || c.url;
-          const b64 = url && url.startsWith("data:") ? url.split(",")[1] : null;
-          return b64
-            ? { inline_data: { mime_type: url.slice(5, url.indexOf(";")), data: b64 } }
-            : { text: "[imagem]" };
-        });
-        return { role: m.role === "assistant" ? "model" : "user", parts };
-      });
+      .map((m) => ({
+        role: m.role === "assistant" || m.role === "model" ? "model" : "user",
+        parts: toGeminiParts(m.content),
+      }));
+
+    // Gemini requer turnos alternados começando por "user".
+    const contents = [];
+    for (const item of raw) {
+      const prev = contents[contents.length - 1];
+      if (prev && prev.role === item.role) {
+        prev.parts.push(...item.parts);
+      } else {
+        contents.push({ role: item.role, parts: [...item.parts] });
+      }
+    }
+    if (!contents.length || contents[0].role !== "user") {
+      contents.unshift({ role: "user", parts: [{ text: "Olá" }] });
+    }
     return { contents, systemInstruction: sys ? { parts: [{ text: sys }] } : undefined };
   }
-  return null; // formato OpenAI (OpenRouter e Mistral usam o mesmo)
+  return null;
 }
 
 async function callModel(c, messages, opts) {
   const maxTokens = opts.maxTokens || 3000;
   let res, body;
   if (c.provider === "gemini") {
-    body = { ...messagesFor("gemini", c.model, messages), generationConfig: { temperature: opts.temperature ?? 0.7, maxOutputTokens: maxTokens } };
+    body = {
+      ...messagesFor("gemini", c.model, messages),
+      generationConfig: { temperature: opts.temperature ?? 0.7, maxOutputTokens: maxTokens },
+    };
     res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${c.model}:generateContent?key=${c.key}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${c.model}:generateContent?key=${encodeURIComponent(c.key)}`,
       { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
     );
   } else if (c.provider === "groq") {
@@ -127,8 +149,8 @@ async function callModel(c, messages, opts) {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${c.key}`,
-        "HTTP-Referer": opts.referer || "https://carrossel-agente.vercel.app",
-        "X-Title": "Coordenador de Carrosséis",
+        "HTTP-Referer": opts.referer || "https://autoposts-app.vercel.app",
+        "X-Title": "AutoPosts",
       },
       body: JSON.stringify({ model: c.model, messages, temperature: opts.temperature ?? 0.7, max_tokens: maxTokens }),
     });
@@ -152,11 +174,10 @@ async function callModel(c, messages, opts) {
   return { text: text.trim(), model: `${c.provider}/${c.model}` };
 }
 
-// Executa com fallback silencioso. Retorna { text, model, attempts } ou lança erro final.
 async function runWithFallback(keys, messages, opts = {}) {
   const candidates = await buildCandidatesAsync(keys, opts.reasoning || "equilibrado");
   if (!candidates.length) {
-    const e = new Error("Nenhuma chave de API configurada (OpenRouter, Groq, Mistral ou Gemini).");
+    const e = new Error("Nenhuma chave de IA configurada nas variáveis de ambiente do servidor (OPENROUTER_API_KEY, GEMINI_API_KEY, MISTRAL_API_KEY ou GROQ_API_KEY).");
     e.code = "NO_KEYS";
     throw e;
   }
@@ -177,11 +198,10 @@ async function runWithFallback(keys, messages, opts = {}) {
   throw e;
 }
 
-// Swarm: roda N modelos em paralelo e um juiz escolhe a melhor resposta.
 async function runSwarm(keys, messages, opts = {}) {
   const candidates = await buildCandidatesAsync(keys, opts.reasoning || "equilibrado");
   const usable = candidates.filter((c, i, arr) => arr.findIndex((x) => x.provider === c.provider) === i).slice(0, 3);
-  if (usable.length < 2) return runWithFallback(keys, messages, opts); // swarm precisa de 2+
+  if (usable.length < 2) return runWithFallback(keys, messages, opts);
   const results = await Promise.allSettled(usable.map((c) => callModel(c, messages, { ...opts, maxTokens: opts.maxTokens || 3000 })));
   const ok = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
   if (!ok.length) {
@@ -199,9 +219,9 @@ async function runSwarm(keys, messages, opts = {}) {
       { role: "user", content: `Escolha a melhor resposta (mais precisa, fiel aos dados e pronta para uso) para a tarefa original.\n\nTAREFA:\n${JSON.stringify(messages[messages.length - 1]).slice(0, 4000)}\n\nCANDIDATAS:\n${listado.slice(0, 12000)}` },
     ], { maxTokens: 20, temperature: 0 });
     const m = judge.text.match(/\d/);
-    if (m) escolha = Math.min(ok.length - 1, parseInt(m[0], 10) - 1);
+    if (m) escolha = Math.min(ok.length - 1, Math.max(0, parseInt(m[0], 10) - 1));
   } catch (err) { escolha = 0; }
   return { ...ok[escolha], swarm: true, swarmModels: ok.map((o) => o.model) };
 }
 
-module.exports = { runWithFallback, runSwarm, buildCandidates, buildCandidatesAsync, callModel, fetchOpenRouterFree };
+module.exports = { runWithFallback, runSwarm, buildCandidates, buildCandidatesAsync, callModel, fetchOpenRouterFree, messagesFor };

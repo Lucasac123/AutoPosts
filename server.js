@@ -14,8 +14,11 @@ const PUBLIC_FILES = new Set([
   "/app.js",
   "/auth.js",
   "/firebase-config.js",
+  "/firebase-applet-config.json",
   "/manifest.json",
   "/sw.js",
+  "/lib/chat-logic.js",
+  "/lib/pdf-builder.js",
 ]);
 
 function createApp() {
@@ -49,7 +52,7 @@ function createApp() {
     res.sendFile(path.join(__dirname, "index.html"));
   });
 
-  app.get(/^\/[^/]+$/, (req, res, next) => {
+  app.get(/^\/(?:[^/]+|lib\/[^/]+)$/, (req, res, next) => {
     if (PUBLIC_FILES.has(req.path)) {
       return res.sendFile(path.join(__dirname, req.path.slice(1)));
     }

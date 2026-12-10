@@ -1,0 +1,135 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidAvatar(av) {
+      return av is map
+        && av.keys().hasOnly(['desc', 'emoji', 'acc', 'c1', 'c2', 'style', 'img'])
+        && (!('desc' in av) || av.desc == null || (av.desc is string && av.desc.size() <= 300))
+        && (!('emoji' in av) || av.emoji == null || (av.emoji is string && av.emoji.size() <= 24))
+        && (!('acc' in av) || av.acc == null || (av.acc is string && av.acc.size() <= 24))
+        && (!('c1' in av) || av.c1 == null || (av.c1 is string && av.c1.size() <= 32))
+        && (!('c2' in av) || av.c2 == null || (av.c2 is string && av.c2.size() <= 32))
+        && (!('style' in av) || av.style == null || (av.style is string && av.style.size() <= 32))
+        && (!('img' in av) || av.img == null || (av.img is string && av.img.size() <= 160000));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'theme', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'theme', 'avatar', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.theme is string
+        && data.theme.size() <= 10
+        && data.theme in ['light', 'dark']
+        && (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 254))
+        && (!('avatar' in data) || data.avatar == null || isValidAvatar(data.avatar))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, userId, conversationId) {
+      return data is map
+        && data.keys().hasAll(['id', 'ownerId', 'title', 'settings', 'messages', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'settings', 'messages', 'structure', 'pendingJobId', 'createdAt', 'updatedAt'])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 128
+        && data.id == conversationId
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.settings is map
+        && data.settings.keys().hasOnly(['size', 'slides', 'reasoning', 'swarm', 'web', 'brandTemplate', 'engine'])
+        && data.messages is list
+        && data.messages.size() <= 80
+        && (data.messages.size() == 0 || data.messages[0] is map)
+        && (!('structure' in data) || data.structure == null || data.structure is map)
+        && (!('pendingJobId' in data) || data.pendingJobId == null || (data.pendingJobId is string && data.pendingJobId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'theme', 'avatar', 'updatedAt']);
+      allow delete: if isOwner(userId) && isVerified() && isValidId(userId);
+
+      match /conversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isVerified()
+          && isValidId(userId)
+          && isValidId(conversationId)
+          && isValidConversation(incoming(), userId, conversationId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isOwner(userId)
+          && isVerified()
+          && isValidId(userId)
+          && isValidId(conversationId)
+          && isValidConversation(incoming(), userId, conversationId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'settings', 'messages', 'structure', 'pendingJobId', 'updatedAt']);
+        allow delete: if isOwner(userId) && isVerified() && isValidId(userId) && isValidId(conversationId);
+      }
+    }
+  }
+}

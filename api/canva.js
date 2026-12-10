@@ -1,4 +1,4 @@
-// Proxy do Canva Connect API. Ações: create, autofill, export, export_status, download, me.
+// Proxy do Canva Connect API v1. Ações: me, create, autofill, export, download.
 const BASE = "https://api.canva.com/rest/v1";
 
 function canvaHeaders(token) {
@@ -18,56 +18,77 @@ async function canva(token, path, init = {}) {
   return data;
 }
 
-async function waitExport(token, jobId, tries = 40) {
+async function waitJob(token, path, label, tries = 40) {
   for (let i = 0; i < tries; i++) {
-    const job = await canva(token, `/exports/${jobId}`);
-    if (job.job.status === "success") return job.job;
-    if (job.job.status === "failed") throw new Error("Exportação falhou no Canva");
+    const data = await canva(token, path);
+    const job = data.job || data;
+    if (job.status === "success") return job;
+    if (job.status === "failed") {
+      throw new Error((job.error && job.error.message) || `${label} falhou no Canva`);
+    }
     await new Promise((r) => setTimeout(r, 1500));
   }
-  throw new Error("Tempo esgotado aguardando exportação");
+  throw new Error(`Tempo esgotado aguardando ${label.toLowerCase()} no Canva`);
 }
 
 module.exports = async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-Canva-Token");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({ error: "POST apenas" });
-  const token = req.headers["x-canva-token"] || process.env.CANVA_ACCESS_TOKEN;
-  if (!token) return res.status(400).json({ error: "Conecte o Canva nas configurações (token de acesso)." });
+
+  const token = process.env.CANVA_ACCESS_TOKEN;
+  if (!token) return res.status(400).json({ error: "Canva não configurado nas variáveis de ambiente do servidor (CANVA_ACCESS_TOKEN)." });
+
   try {
     const { action } = req.body || {};
     if (action === "me") {
       const u = await canva(token, "/users/me");
-      return res.status(200).json({ user: u.user });
+      return res.status(200).json({ user: u.user || u });
     }
     if (action === "create") {
-      const { title = "Carrossel", width = 1080, height = 1350, pageCount = 1 } = req.body;
+      const { title = "Carrossel", width = 1080, height = 1350 } = req.body;
       const d = await canva(token, "/designs", {
         method: "POST",
-        body: JSON.stringify({ title, design: { width, height, page_count: Math.min(pageCount, 30) } }),
+        body: JSON.stringify({
+          design_type: { type: "custom", width: Number(width) || 1080, height: Number(height) || 1350 },
+          title: String(title || "Carrossel").slice(0, 255),
+        }),
       });
       return res.status(200).json({ design: d.design });
     }
     if (action === "autofill") {
       const { brandTemplateId, data, title } = req.body;
-      const r = await canva(token, "/autofill", {
+      if (!brandTemplateId) return res.status(400).json({ error: "Informe o brandTemplateId" });
+      const created = await canva(token, "/autofills", {
         method: "POST",
         body: JSON.stringify({ brand_template_id: brandTemplateId, data, title }),
       });
-      return res.status(200).json({ job: r.job });
+      const job = await waitJob(token, `/autofills/${created.job.id}`, "Autopreenchimento");
+      const design = job.result && job.result.design ? job.result.design : null;
+      return res.status(200).json({ job, design });
     }
     if (action === "export") {
       const { designId, format = "png", pages } = req.body;
-      const body = { design_id: designId, format: format === "jpg" ? "jpg" : format === "pdf" ? "pdf" : "png" };
+      if (!designId) return res.status(400).json({ error: "Falta designId para exportar" });
+      const fmtObj = format === "jpg"
+        ? { type: "jpg", quality: 92 }
+        : format === "pdf"
+          ? { type: "pdf" }
+          : { type: "png" };
+      const body = { design_id: designId, format: fmtObj };
       if (format !== "pdf" && Array.isArray(pages) && pages.length) body.pages = pages;
       const e = await canva(token, "/exports", { method: "POST", body: JSON.stringify(body) });
-      const done = await waitExport(token, e.job.id);
-      return res.status(200).json({ urls: (done.targets || []).map((t) => t.url) });
+      const done = await waitJob(token, `/exports/${e.job.id}`, "Exportação");
+      const urls = done.urls || (done.targets || []).map((t) => t.url);
+      return res.status(200).json({ urls });
     }
     if (action === "download") {
       const { url } = req.body;
-      if (!/^https:\/\/export\.canva\.com\//.test(url || "")) return res.status(400).json({ error: "URL inválida" });
+      if (!/^https:\/\/[a-z0-9.-]*canva\.com\//.test(url || "")) {
+        return res.status(400).json({ error: "URL de exportação do Canva inválida" });
+      }
       const r = await fetch(url);
       if (!r.ok) return res.status(502).json({ error: `Falha ao baixar (${r.status})` });
       const buf = Buffer.from(await r.arrayBuffer());
