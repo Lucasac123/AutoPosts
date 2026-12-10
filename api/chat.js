@@ -10,6 +10,7 @@ module.exports = async (req, res) => {
       openrouter: req.headers["x-openrouter-key"] || process.env.OPENROUTER_API_KEY,
       mistral: req.headers["x-mistral-key"] || process.env.MISTRAL_API_KEY,
       gemini: req.headers["x-gemini-key"] || process.env.GEMINI_API_KEY,
+      groq: req.headers["x-groq-key"] || process.env.GROQ_API_KEY,
     };
     const run = swarm ? require("./_lib/models").runSwarm : require("./_lib/models").runWithFallback;
     const maxTokens = reasoning === "profundo" ? 6000 : reasoning === "rapido" ? 2000 : 3500;

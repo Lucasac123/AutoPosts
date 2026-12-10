@@ -31,7 +31,7 @@ async function load(id) { return mem.get(id) || (await kvGet("job:" + id)); }
 
 module.exports = async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-OpenRouter-Key, X-Mistral-Key, X-Gemini-Key");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-OpenRouter-Key, X-Mistral-Key, X-Gemini-Key, X-Groq-Key");
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
   if (req.method === "OPTIONS") return res.status(204).end();
 
@@ -50,6 +50,7 @@ module.exports = async (req, res) => {
     openrouter: req.headers["x-openrouter-key"] || process.env.OPENROUTER_API_KEY,
     mistral: req.headers["x-mistral-key"] || process.env.MISTRAL_API_KEY,
     gemini: req.headers["x-gemini-key"] || process.env.GEMINI_API_KEY,
+    groq: req.headers["x-groq-key"] || process.env.GROQ_API_KEY,
   };
   const id = crypto.randomUUID();
   await save(id, { status: "running", createdAt: Date.now() });

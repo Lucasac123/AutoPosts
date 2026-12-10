@@ -8,6 +8,8 @@ const state = {
   structure: null,
   design: null,
   pages: [],
+  svgPages: [],
+  engine: null,
   step: 1,
   avatar: JSON.parse(localStorage.getItem("avatar") || "null"),
 };
@@ -23,11 +25,11 @@ function goStep(n) {
 document.querySelectorAll("#steps button").forEach((b) => (b.onclick = () => goStep(+b.dataset.step)));
 
 // ---------- configurações ----------
-function openSettings(v) { $("#settings").hidden = !v; if (v) { $("#kCanva").value = state.keys.canva || ""; $("#kOpenRouter").value = state.keys.openrouter || ""; $("#kMistral").value = state.keys.mistral || ""; $("#kGemini").value = state.keys.gemini || ""; } }
+function openSettings(v) { $("#settings").hidden = !v; if (v) { $("#kCanva").value = state.keys.canva || ""; $("#kOpenRouter").value = state.keys.openrouter || ""; $("#kMistral").value = state.keys.mistral || ""; $("#kGemini").value = state.keys.gemini || ""; $("#kGroq").value = state.keys.groq || ""; } }
 $("#btnSettings").onclick = () => openSettings(true);
 $("#btnCloseSettings").onclick = () => openSettings(false);
 $("#btnSaveKeys").onclick = () => {
-  state.keys = { canva: $("#kCanva").value.trim(), openrouter: $("#kOpenRouter").value.trim(), mistral: $("#kMistral").value.trim(), gemini: $("#kGemini").value.trim() };
+  state.keys = { canva: $("#kCanva").value.trim(), openrouter: $("#kOpenRouter").value.trim(), mistral: $("#kMistral").value.trim(), gemini: $("#kGemini").value.trim(), groq: $("#kGroq").value.trim() };
   localStorage.setItem("keys", JSON.stringify(state.keys));
   if (window.cloudUser && window.syncUp) window.syncUp();
   openSettings(false);
@@ -36,7 +38,7 @@ $("#btnSaveKeys").onclick = () => {
 $("#btnTest").onclick = async () => {
   const el = $("#keyStatus");
   el.textContent = "Testando chaves...";
-  const vals = { openrouter: $("#kOpenRouter").value.trim(), mistral: $("#kMistral").value.trim(), gemini: $("#kGemini").value.trim() };
+  const vals = { openrouter: $("#kOpenRouter").value.trim(), mistral: $("#kMistral").value.trim(), gemini: $("#kGemini").value.trim(), groq: $("#kGroq").value.trim() };
   const results = [];
   for (const [p, k] of Object.entries(vals)) {
     if (!k) { results.push(`${p}: não configurada`); continue; }
@@ -58,7 +60,7 @@ async function api(url, body, keysOverride) {
   if (body.allowSearch === undefined && state.brief) body.allowSearch = !!state.brief.web;
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(keys.openrouter ? { "X-OpenRouter-Key": keys.openrouter } : {}), ...(keys.mistral ? { "X-Mistral-Key": keys.mistral } : {}), ...(keys.gemini ? { "X-Gemini-Key": keys.gemini } : {}) },
+    headers: { "Content-Type": "application/json", ...(keys.openrouter ? { "X-OpenRouter-Key": keys.openrouter } : {}), ...(keys.mistral ? { "X-Mistral-Key": keys.mistral } : {}), ...(keys.gemini ? { "X-Gemini-Key": keys.gemini } : {}), ...(keys.groq ? { "X-Groq-Key": keys.groq } : {}) },
     body: JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
@@ -83,7 +85,7 @@ async function blobFromExport(url) {
 }
 
 function refreshStatus() {
-  const hasAi = state.keys.openrouter || state.keys.mistral || state.keys.gemini;
+  const hasAi = state.keys.openrouter || state.keys.mistral || state.keys.gemini || state.keys.groq;
   $("#connStatus").textContent = (hasAi ? "IA conectada" : "Configure uma chave de IA") + (state.keys.canva ? " · Canva conectado" : " · Canva desconectado");
 }
 
@@ -275,7 +277,7 @@ async function grillSend() {
 }
 $("#grillSend").onclick = grillSend;
 $("#grillInput").onkeydown = (e) => e.key === "Enter" && grillSend();
-$("#grillFinish").onclick = () => { goStep(3); $("#canvaRow").hidden = !state.keys.canva; };
+$("#grillFinish").onclick = () => { goStep(3); $("#canvaRow").hidden = false; };
 
 // ---------- passo 3: geração ----------
 function genStatus(t, isErr) {
@@ -310,7 +312,7 @@ async function runCloudJob(body) {
   const keys = state.keys;
   const res = await fetch("/api/jobs", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...(keys.openrouter ? { "X-OpenRouter-Key": keys.openrouter } : {}), ...(keys.mistral ? { "X-Mistral-Key": keys.mistral } : {}), ...(keys.gemini ? { "X-Gemini-Key": keys.gemini } : {}) },
+    headers: { "Content-Type": "application/json", ...(keys.openrouter ? { "X-OpenRouter-Key": keys.openrouter } : {}), ...(keys.mistral ? { "X-Mistral-Key": keys.mistral } : {}), ...(keys.gemini ? { "X-Gemini-Key": keys.gemini } : {}), ...(keys.groq ? { "X-Groq-Key": keys.groq } : {}) },
     body: JSON.stringify({ action: "create", ...body }),
   });
   const d = await res.json().catch(() => ({}));
@@ -337,12 +339,21 @@ $("#btnGenerate").onclick = async () => {
   startWork("Gerando seu carrossel…", ["Lendo suas fotos e o painel…", "Escrevendo cada slide…", "Montando a legenda…", state.brief?.web ? "Conferindo dados na web…" : "Desenhando a estrutura…"], $("#btnGenerate"));
   genStatus("Gerando estrutura com a IA (com troca automática de modelo se algum falhar)...");
   const imgParts = [];
+  let pdfTexts = [];
   for (const f of state.files) {
     if (f.type.startsWith("image/") && f.size < 4 * 1024 * 1024) {
       imgParts.push({ type: "image_url", image_url: { url: await readAsDataURL(f) } });
+    } else if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) {
+      genStatus(`Lendo o PDF "${f.name}" no servidor…`);
+      try {
+        const b64 = await readAsDataURL(f);
+        const r = await fetch("/api/extract-pdf", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pdfBase64: b64 }) });
+        const d = await r.json().catch(() => ({}));
+        if (r.ok && d.text) pdfTexts.push(`--- PDF: ${f.name} (${d.pages || "?"} págs) ---\n` + d.text);
+      } catch (e) { genStatus(`Não consegui ler o PDF "${f.name}": ` + e.message, true); }
     }
   }
-  const briefText = `Briefing: ${JSON.stringify(state.brief)}\nRespostas do grill-me:\n${state.grillLog.map((m) => m.content).join("\n")}\n${$("#fDesignPrompt").value ? "Direção visual: " + $("#fDesignPrompt").value : ""}`;
+  const briefText = `Briefing: ${JSON.stringify(state.brief)}\nRespostas do grill-me:\n${state.grillLog.map((m) => m.content).join("\n")}\n${$("#fDesignPrompt").value ? "Direção visual: " + $("#fDesignPrompt").value : ""}\n${pdfTexts.length ? "\nConteúdo dos PDFs anexados (lido no servidor):\n" + pdfTexts.join("\n\n") : ""}`;
   const messages = [
     { role: "system", content: "Você cria estruturas de carrossel para Instagram em JSON. Responda APENAS com JSON válido, sem texto fora do JSON." },
     { role: "user", content: imgParts.length ? [{ type: "text", text: briefText }, ...imgParts] : briefText + "\n\nGere JSON: {\"title\":str,\"caption\":str(legenda Instagram com hashtags),\"slides\":[{\"n\":1,\"title\":str,\"text\":str,\"visual\":str,\"imageSlot\":str}]} com exatamente " + state.brief.slides + " slides." },
@@ -366,7 +377,7 @@ function parseJsonLoose(t) {
 function renderStructure() {
   $("#structure").innerHTML = state.structure.slides.map((s) =>
     `<div class="slide"><h4>Slide ${s.n}</h4><p><b>${s.title || ""}</b></p><p>${s.text || ""}</p><p class="hint">Visual: ${s.visual || "—"} · Foto: ${s.imageSlot || "—"}</p></div>`).join("");
-  $("#canvaRow").hidden = !state.keys.canva;
+  $("#canvaRow").hidden = false;
 }
 
 // ---------- Canva: criar + renderizar dentro do app ----------
@@ -388,10 +399,62 @@ $("#btnCanva").onclick = async () => {
     } else {
       genStatus(`Design criado (${design.id}). Autopreenchimento precisa de um brand template — colando estrutura na descrição do projeto e exportando o design em branco. Cole o ID do brand template para preencher automaticamente.`);
     }
+    state.engine = "canva";
     await renderExport();
-  } catch (e) { genStatus("Falha no Canva: " + e.message, true); }
+  } catch (e) {
+    genStatus("Canva falhou (" + e.message + ") — usando o motor próprio do AutoPosts…");
+    await ownRender();
+  }
   stopWork(); btn.disabled = false;
 };
+
+// ---------- motor próprio do AutoPosts (sem Canva): SVG -> preview + download ----------
+$("#btnConnectCanva").onclick = () => openSettings(true);
+$("#btnOwn").onclick = async () => {
+  $("#btnOwn").disabled = true;
+  try { await ownRender(); } catch (e) { genStatus("Falha ao renderizar: " + e.message, true); }
+  $("#btnOwn").disabled = false;
+};
+async function ownRender() {
+  startWork("Montando seu carrossel aqui no app…", ["Desenhando cada slide…", "Ajustando tipografia e cores…", "Quase pronto…"]);
+  genStatus("Renderizando com o motor próprio do AutoPosts...");
+  const [w, h] = (state.brief ? state.brief.size : "1080x1350").split("x").map(Number);
+  const res = await fetch("/api/render", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ structure: state.structure, width: w, height: h }) });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || "Erro " + res.status);
+  state.svgPages = d.slides || [];
+  state.engine = "own";
+  state.design = null;
+  const pv = $("#preview");
+  pv.innerHTML = "";
+  state.svgPages.forEach((svg, i) => {
+    const fig = document.createElement("figure");
+    fig.className = "page";
+    fig.innerHTML = `<img alt="Slide ${i + 1}"><figcaption>Slide ${i + 1}</figcaption>`;
+    fig.querySelector("img").src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    pv.appendChild(fig);
+  });
+  $("#exportRow").hidden = false;
+  goStep(4);
+  genStatus(`Preview pronto: ${state.svgPages.length} páginas renderizadas dentro do app (motor próprio). Quer acabamento editável? Conecte o Canva nas configurações.`);
+  stopWork();
+}
+async function svgPageToBlob(svg, type) {
+  const img = new Image();
+  const url = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth || 1080; c.height = img.naturalHeight || 1350;
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((res) => c.toBlob(res, type, 0.92));
+}
+function downloadBlob(blob, name) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
 
 async function renderExport() {
   if (!state.design) return;
@@ -418,22 +481,40 @@ async function renderExport() {
 
 // ---------- exportação / download ----------
 document.querySelectorAll(".export").forEach((b) => (b.onclick = async () => {
-  if (!state.design) return;
   b.disabled = true;
-  startWork(`Preparando seu ${b.dataset.fmt.toUpperCase()}…`, ["Exportando do Canva…", "Montando o arquivo para baixar…"], b);
+  const fmt = b.dataset.fmt;
   try {
-    const { urls } = await canvaApi("export", { designId: state.design.id, format: b.dataset.fmt });
-    const link = document.createElement("a");
-    if (urls.length === 1) {
-      link.href = await blobFromExport(urls[0]);
-      link.download = `carrossel.${b.dataset.fmt}`;
-      link.click();
-    } else {
-      for (let i = 0; i < urls.length; i++) {
-        link.href = await blobFromExport(urls[i]);
-        link.download = `carrossel-slide-${i + 1}.${b.dataset.fmt}`;
+    if (state.engine === "own" && state.svgPages.length) {
+      startWork(`Preparando seu ${fmt.toUpperCase()}…`, ["Convertendo os slides…", "Montando o arquivo para baixar…"], b);
+      if (fmt === "pdf") {
+        // PDF sem dependências: abre uma folha por slide no navegador e chama a impressão (salvar como PDF).
+        const win = window.open("", "_blank");
+        if (!win) throw new Error("O navegador bloqueou a janela do PDF — permita pop-ups neste site.");
+        const imgs = state.svgPages.map((s) => `<img src="${"data:image/svg+xml;charset=utf-8," + encodeURIComponent(s)}">`).join("");
+        win.document.write(`<html><head><title>carrossel.pdf</title><style>@page{margin:0}body{margin:0}img{display:block;width:100vw;height:100vh;object-fit:contain;page-break-after:always;background:#fff}@media print{body{-webkit-print-color-adjust:exact}}</style></head><body>${imgs}<script>window.onload=()=>setTimeout(()=>window.print(),600)<\/script></body></html>`);
+        win.document.close();
+      } else {
+        for (let i = 0; i < state.svgPages.length; i++) {
+          const blob = await svgPageToBlob(state.svgPages[i], fmt === "jpg" ? "image/jpeg" : "image/png");
+          downloadBlob(blob, `carrossel-slide-${i + 1}.${fmt}`);
+          await new Promise((r) => setTimeout(r, 350));
+        }
+      }
+    } else if (state.design) {
+      startWork(`Preparando seu ${fmt.toUpperCase()}…`, ["Exportando do Canva…", "Montando o arquivo para baixar…"], b);
+      const { urls } = await canvaApi("export", { designId: state.design.id, format: fmt });
+      const link = document.createElement("a");
+      if (urls.length === 1) {
+        link.href = await blobFromExport(urls[0]);
+        link.download = `carrossel.${fmt}`;
         link.click();
-        await new Promise((r) => setTimeout(r, 400));
+      } else {
+        for (let i = 0; i < urls.length; i++) {
+          link.href = await blobFromExport(urls[i]);
+          link.download = `carrossel-slide-${i + 1}.${fmt}`;
+          link.click();
+          await new Promise((r) => setTimeout(r, 400));
+        }
       }
     }
   } catch (e) { genStatus("Falha na exportação: " + e.message, true); goStep(3); }
@@ -477,6 +558,8 @@ async function editSend() {
         state.design = design;
       }
       await renderExport();
+    } else if (state.engine === "own" && state.svgPages.length) {
+      await ownRender();
     } else goStep(3);
   } catch (e) { typing.remove(); bubble($("#editChat"), "Falha na edição: " + e.message, "ai"); }
   stopWork(); btn.disabled = false;

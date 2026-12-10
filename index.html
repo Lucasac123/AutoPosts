@@ -123,11 +123,16 @@
     </div>
     <div id="genStatus" class="status" hidden></div>
     <div id="structure" class="structure"></div>
-    <div class="row" id="canvaRow" hidden>
-      <label>Brand template do Canva (opcional, para autopreenchimento)
+    <div id="canvaRow">
+      <label>Brand template do Canva (opcional, para autopreenchimento automático dos textos)
         <input id="fBrandTemplate" type="text" placeholder="ID do brand template (DAM…)">
       </label>
-      <button id="btnCanva" class="primary">Criar design no Canva e renderizar aqui</button>
+      <div class="row">
+        <button id="btnCanva" class="primary">✨ Criar no Canva (recomendado)</button>
+        <button id="btnOwn" class="ghost">Usar o motor próprio do AutoPosts</button>
+      </div>
+      <p class="hint" id="canvaHint">Com o Canva conectado, o design ganha acabamento profissional e fica editável no seu Canva — sem precisar abrir nada lá fora. <button type="button" id="btnConnectCanva" class="linklike">Conectar o Canva</button></p>
+      <p class="hint">Sem Canva (ou se ele falhar), o motor próprio monta as páginas aqui mesmo e você baixa PNG, JPG ou PDF.</p>
     </div>
   </section>
 
@@ -142,7 +147,7 @@
       <button data-fmt="jpg" class="export">Exportar JPG</button>
       <button data-fmt="pdf" class="export">Exportar PDF</button>
     </div>
-    <h3>Editar (a IA ajusta o design pelo Canva)</h3>
+    <h3>Editar (a IA ajusta e mostra o novo preview aqui)</h3>
     <div id="editChat" class="chat"></div>
     <div class="chat-input">
       <input id="editInput" type="text" placeholder="Ex.: troque o texto do slide 2 · ou: mude seu avatar para um panda...">
@@ -156,9 +161,10 @@
   <div class="modal-card">
     <h2>Configurações</h2>
     <p class="hint">Com login feito, as chaves ficam salvas na sua conta (Firebase Firestore) e funcionam em qualquer aparelho, com o celular desligado. Sem login, ficam apenas neste dispositivo (localStorage). Em qualquer caso, é possível cadastrar as mesmas chaves como variáveis de ambiente na Vercel (<code>OPENROUTER_API_KEY</code>, <code>MISTRAL_API_KEY</code>, <code>GEMINI_API_KEY</code>, <code>CANVA_ACCESS_TOKEN</code>).</p>
-    <label>Canva — token de acesso (Canva Connect)
+    <label>Canva — token de acesso (Canva Connect) · recomendado
       <input id="kCanva" type="password" placeholder="Token OAuth do Canva">
     </label>
+    <p class="hint">Recomendado: com o Canva conectado, o AutoPosts cria o design pelo caminho oficial, com visual mais rico e páginas editáveis — e você continua vendo e baixando tudo aqui dentro do app, sem abrir o Canva. Sem o token, o motor próprio do app assume na hora.</p>
     <p class="hint">Como obter: em canva.com/developers crie um app (Canva Connect), faça OAuth e cole o access token aqui. Escopos: designs, assets, autofill, export.</p>
     <label>OpenRouter (chave <code>sk-or-…</code>)
       <input id="kOpenRouter" type="password">
@@ -168,6 +174,9 @@
     </label>
     <label>Google Gemini (chave)
       <input id="kGemini" type="password">
+    </label>
+    <label>Groq (chave, opcional — modelos gratuitos rápidos)
+      <input id="kGroq" type="password">
     </label>
     <div id="keyStatus" class="status"></div>
     <div class="row">
