@@ -123,3 +123,91 @@ button.loading::after{content:"";display:inline-block;width:14px;height:14px;mar
 .btn-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#fff;color:#1f2937;border:1px solid #e2e8f0}
 .btn-google:hover{background:#f8fafc}
 #btnAccount{margin-top:4px}
+
+.linklike{background:none;border:none;color:var(--pri);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+
+/* ===== Responsividade: celular, tablet, PC, retrato e paisagem ===== */
+/* Base fluida: a interface escala suavemente com a tela, sem saltos */
+html{font-size:clamp(15px,.55vw + 13.5px,17px)}
+main{padding:16px;max-width:720px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+header{padding:14px 18px;padding-top:max(14px,env(safe-area-inset-top));padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+nav#steps{position:sticky;top:0;z-index:20;scrollbar-width:none}
+nav#steps::-webkit-scrollbar{display:none}
+main section h2{font-size:clamp(1.2rem,1.6vw + .8rem,1.6rem)}
+.brand h1{font-size:clamp(1rem,.6vw + .85rem,1.25rem)}
+.icon-btn{min-width:44px;min-height:44px}
+nav#steps button{min-height:40px}
+button.primary,button.ghost,button.export,#grillSend,#editSend{min-height:44px}
+
+/* Celular grande / pequeno tablet */
+@media(min-width:640px){
+  .chat{max-height:400px}
+  .preview .page{flex-basis:260px}
+  .preview img{width:260px}
+  .page.skeleton{flex-basis:260px;height:325px}
+}
+
+/* Tablet e PC: layout mais largo e aproveitado */
+@media(min-width:900px){
+  main{max-width:900px;padding:24px 28px}
+  .grid2{grid-template-columns:repeat(3,1fr);align-items:start}
+  .grid2 label.check{align-self:center}
+  .chat{max-height:480px}
+  .preview .page{flex-basis:300px}
+  .preview img{width:300px}
+  .page.skeleton{flex-basis:300px;height:375px}
+  .modal-card{padding:28px 32px}
+  .avatar-panel-card{max-width:620px}
+}
+/* PC largo: duas colunas na edição (preview de um lado, chat do outro) */
+@media(min-width:1100px){
+  #step-4{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;align-items:start}
+  #step-4 > h2{grid-column:1/-1}
+  #step-4 .preview{grid-column:1;max-height:70vh;overflow-y:auto}
+  #step-4 .row,#step-4 h3,#step-4 #editChat,#step-4 .chat-input{grid-column:2}
+  #step-4 .row{margin-top:0}
+}
+
+/* Paisagem com pouco espaço vertical (celular deitado): compacta */
+@media(max-height:500px) and (orientation:landscape){
+  header{padding:6px 14px}
+  .brand img,.agent-avatar{width:36px;height:36px}
+  .brand h1{font-size:.95rem}
+  .brand p{display:none}
+  nav#steps{padding:6px 10px}
+  nav#steps button{padding:6px 8px;min-height:34px}
+  main{padding:10px 14px}
+  .chat{max-height:32vh}
+  .grid2{grid-template-columns:1fr 1fr}
+  .modal-card{max-height:94vh;padding:14px 18px}
+  .avatar-panel{padding-top:14px}
+  .agent-working{margin-top:4px;padding:4px 14px}
+}
+
+/* Telas muito pequenas (<360px): tudo empilhado, sem corte */
+@media(max-width:359px){
+  .grid2{grid-template-columns:1fr}
+  .chat-input{flex-direction:column}
+  .chat-input button{width:100%}
+  .row{flex-direction:column;align-items:stretch}
+  .row .export{width:100%;margin-right:0}
+}
+
+/* Tablets em retrato: briefing em 2 colunas mantém ritmo */
+@media(min-width:640px) and (max-width:899px){
+  .grid2{grid-template-columns:1fr 1fr}
+}
+
+/* Hover só onde existe mouse; no toque, feedback por toque */
+@media(hover:hover){
+  button.primary:hover{filter:brightness(1.08)}
+  button.ghost:hover{filter:brightness(.97)}
+  nav#steps button:hover:not(.on){color:var(--pri)}
+}
+@media(hover:none){
+  button.primary:active,button.ghost:active,button.export:active{filter:brightness(.9)}
+}
+/* Impressão e telas de alta densidade: nitidez */
+@media(min-resolution:2dppx){
+  .preview img{border-width:.5px}
+}
