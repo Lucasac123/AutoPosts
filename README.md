@@ -11,6 +11,8 @@ PWA que transforma painéis científicos (odontologia) em carrosséis do Instagr
 - **Preview no app**: cada página exportada em PNG aparece dentro do próprio app (não abre o Canva).
 - **Edição**: pedidos de edição em linguagem natural; a IA atualiza a estrutura e reaplica no Canva, mostrando o novo preview.
 - **Download**: PNG, JPG ou PDF (um arquivo por slide quando PNG/JPG).
+- **Busca na web**: com a opção marcada no briefing, o agente pesquisa (SearXNG → Wikipedia → OpenRouter `:online`) antes de responder.
+- **Checagem de qualidade**: recomendações importantes vêm com uma linha "Checagem:" apontando suposições não verificadas (inspirado na skill `decision-quality-check`).
 
 ## IA sempre funcionando (fallback silencioso)
 
