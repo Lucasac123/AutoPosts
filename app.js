@@ -29,6 +29,7 @@ $("#btnCloseSettings").onclick = () => openSettings(false);
 $("#btnSaveKeys").onclick = () => {
   state.keys = { canva: $("#kCanva").value.trim(), openrouter: $("#kOpenRouter").value.trim(), mistral: $("#kMistral").value.trim(), gemini: $("#kGemini").value.trim() };
   localStorage.setItem("keys", JSON.stringify(state.keys));
+  if (window.cloudUser && window.syncUp) window.syncUp();
   openSettings(false);
   refreshStatus();
 };
@@ -168,6 +169,7 @@ function applyAvatar(desc, img) {
   const av = deriveAvatar(desc); if (img) av.img = img;
   state.avatar = av;
   try { localStorage.setItem("avatar", JSON.stringify(av)); } catch (e) { try{ av.img=null; localStorage.setItem("avatar", JSON.stringify(av)); }catch(_){} }
+  if (window.cloudUser && window.syncUp) window.syncUp();
   document.querySelectorAll(".js-avatar").forEach((el) => { renderAvatarInto(el); el.classList.remove("morphing"); void el.offsetWidth; el.classList.add("morphing"); });
   renderAllAvatars();
   return av;

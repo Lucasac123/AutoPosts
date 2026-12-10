@@ -117,3 +117,9 @@ button.small{padding:7px 12px;font-size:.82rem}
 button.loading{position:relative;pointer-events:none;opacity:.75}
 button.loading::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-2px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:orbSpin .7s linear infinite}
 @media (prefers-reduced-motion: reduce){.agent-avatar,.agent-avatar::before,.av-spark,.av-eye,.av-emoji,.work-bar span,.dots i,.state-dot{animation:none!important}}
+
+/* login */
+.login-card{text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.btn-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;background:#fff;color:#1f2937;border:1px solid #e2e8f0}
+.btn-google:hover{background:#f8fafc}
+#btnAccount{margin-top:4px}
