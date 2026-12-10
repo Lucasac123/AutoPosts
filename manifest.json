@@ -1,6 +1,6 @@
 {
-  "name": "Agente de Carrosséis",
-  "short_name": "Carrosséis",
+  "name": "AutoPosts",
+  "short_name": "AutoPosts",
   "description": "Agente que coordena o Canva IA para transformar painéis científicos em carrosséis do Instagram.",
   "start_url": "./",
   "display": "standalone",

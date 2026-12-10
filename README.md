@@ -1,4 +1,4 @@
-# Agente de Carrosséis (PWA)
+# AutoPosts (PWA)
 
 PWA que transforma painéis científicos (odontologia) em carrosséis do Instagram com um agente de IA que coordena o Canva IA — todo o fluxo acontece dentro do app.
 
