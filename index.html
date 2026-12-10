@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Agente de Carrosséis</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img src="icons/icon-192.png" alt="">
+    <div><h1>Agente de Carrosséis</h1><p id="modelBadge">Painéis científicos → Instagram</p></div>
+  </div>
+  <button id="btnSettings" class="icon-btn" title="Configurações">⚙</button>
+</header>
+
+<nav id="steps">
+  <button data-step="1" class="on">1. Briefing</button>
+  <button data-step="2">2. Grill-me</button>
+  <button data-step="3">3. Geração</button>
+  <button data-step="4">4. Preview & Edição</button>
+</nav>
+
+<main>
+  <!-- PASSO 1: BRIEFING -->
+  <section id="step-1">
+    <h2>Briefing do carrossel</h2>
+    <div class="grid2">
+      <label>Tamanho do design
+        <select id="fSize">
+          <option value="1080x1350" selected>Post 4:5 (1080×1350)</option>
+          <option value="1080x1080">Quadrado (1080×1080)</option>
+          <option value="1080x1920">Story (1080×1920)</option>
+          <option value="1920x1080">Paisagem (1920×1080)</option>
+        </select>
+      </label>
+      <label>Quantidade de slides
+        <input id="fSlides" type="number" min="1" max="30" value="6">
+      </label>
+      <label>Nível de raciocínio da IA
+        <select id="fReasoning">
+          <option value="rapido">Rápido</option>
+          <option value="equilibrado" selected>Equilibrado</option>
+          <option value="profundo">Profundo</option>
+        </select>
+      </label>
+      <label class="check"><input id="fSwarm" type="checkbox"> Modo swarm (3 IAs em paralelo + juiz)</label>
+    </div>
+    <label>Fotos e arquivos (painéis, PDFs, imagens clínicas)
+      <input id="fFiles" type="file" multiple accept="image/*,application/pdf">
+    </label>
+    <div id="fileList" class="files"></div>
+    <label>Conteúdo / objetivo
+      <textarea id="fBrief" rows="4" placeholder="Ex.: carrossel educativo sobre halitose a partir do painel anexado, público de pacientes."></textarea>
+    </label>
+    <button id="btnToGrill" class="primary">Continuar para o Grill-me →</button>
+  </section>
+
+  <!-- PASSO 2: GRILL-ME -->
+  <section id="step-2" hidden>
+    <h2>Grill-me</h2>
+    <p class="hint">A IA entrevista você até não restar dúvida antes de gerar. Pode pular se o briefing já estiver completo.</p>
+    <div id="grillChat" class="chat"></div>
+    <div class="chat-input">
+      <input id="grillInput" type="text" placeholder="Responda à IA...">
+      <button id="grillSend">Enviar</button>
+    </div>
+    <div class="row">
+      <button id="grillFinish" class="primary">Briefing suficiente — gerar →</button>
+    </div>
+  </section>
+
+  <!-- PASSO 3: GERAÇÃO -->
+  <section id="step-3" hidden>
+    <h2>Geração</h2>
+    <label>Prompt visual do Canva IA (editable)
+      <textarea id="fDesignPrompt" rows="3" placeholder="Deixe vazio para a IA criar. Ex.: painel científico limpo, verde-água, tipografia grande."></textarea>
+    </label>
+    <div class="row">
+      <button id="btnGenerate" class="primary">Gerar estrutura do carrossel</button>
+    </div>
+    <div id="genStatus" class="status" hidden></div>
+    <div id="structure" class="structure"></div>
+    <div class="row" id="canvaRow" hidden>
+      <label>Brand template do Canva (opcional, para autopreenchimento)
+        <input id="fBrandTemplate" type="text" placeholder="ID do brand template (DAM…)">
+      </label>
+      <button id="btnCanva" class="primary">Criar design no Canva e renderizar aqui</button>
+    </div>
+  </section>
+
+  <!-- PASSO 4: PREVIEW + EDIÇÃO -->
+  <section id="step-4" hidden>
+    <h2>Preview & edição</h2>
+    <div id="preview" class="preview">
+      <p class="hint">As imagens do design aparecem aqui dentro do app.</p>
+    </div>
+    <div class="row" id="exportRow" hidden>
+      <button data-fmt="png" class="export">Exportar PNG</button>
+      <button data-fmt="jpg" class="export">Exportar JPG</button>
+      <button data-fmt="pdf" class="export">Exportar PDF</button>
+    </div>
+    <h3>Editar (a IA ajusta o design pelo Canva)</h3>
+    <div id="editChat" class="chat"></div>
+    <div class="chat-input">
+      <input id="editInput" type="text" placeholder="Ex.: troque o texto do slide 2, use as fotos clínicas...">
+      <button id="editSend">Enviar edição</button>
+    </div>
+  </section>
+</main>
+
+<!-- CONFIGURAÇÕES -->
+<div id="settings" class="modal" hidden>
+  <div class="modal-card">
+    <h2>Configurações</h2>
+    <p class="hint">As chaves ficam salvas apenas neste dispositivo (localStorage) e vão direto para os servidores de cada IA.</p>
+    <label>Canva — token de acesso (Canva Connect)
+      <input id="kCanva" type="password" placeholder="Token OAuth do Canva">
+    </label>
+    <p class="hint">Como obter: em canva.com/developers crie um app (Canva Connect), faça OAuth e cole o access token aqui. Escopos: designs, assets, autofill, export.</p>
+    <label>OpenRouter (chave <code>sk-or-…</code>)
+      <input id="kOpenRouter" type="password">
+    </label>
+    <label>Mistral (chave)
+      <input id="kMistral" type="password">
+    </label>
+    <label>Google Gemini (chave)
+      <input id="kGemini" type="password">
+    </label>
+    <div id="keyStatus" class="status"></div>
+    <div class="row">
+      <button id="btnTest" class="ghost">Testar chaves</button>
+      <button id="btnSaveKeys" class="primary">Salvar</button>
+      <button id="btnCloseSettings" class="ghost">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span id="connStatus"></span>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
