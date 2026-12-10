@@ -14,11 +14,45 @@
 <body>
 <header>
   <div class="brand">
-    <img src="icons/icon-192.png" alt="">
+    <button id="agentAvatarBtn" class="avatar-btn" title="Minha cara — toque para trocar meu avatar" aria-label="Trocar avatar do agente">
+      <span id="agentAvatar" class="agent-avatar js-avatar"></span>
+      <span id="agentStateDot" class="state-dot idle" title="Estou aqui"></span>
+    </button>
     <div><h1>Agente de Carrosséis</h1><p id="modelBadge">Painéis científicos → Instagram</p></div>
   </div>
   <button id="btnSettings" class="icon-btn" title="Configurações">⚙</button>
 </header>
+<div id="workBar" class="work-bar" hidden><span></span></div>
+
+<!-- AVATAR: troca pedindo ao agente, por foto sua ou por estilo pronto -->
+<div id="avatarPanel" class="avatar-panel" hidden>
+  <div class="avatar-panel-card">
+    <div class="row avatar-panel-head">
+      <span id="avatarPanelPreview" class="agent-avatar big js-avatar"></span>
+      <div><h3>Minha cara nova</h3><p class="hint" id="avatarDesc">Orbe Muse: gradiente alegre, brilhinhos e rostinho simpático.</p></div>
+      <button id="btnCloseAvatar" class="ghost small">Fechar</button>
+    </div>
+    <label>Pedir ao agente (vale também no chat do grill-me e na edição)
+      <div class="chat-input">
+        <input id="avatarPrompt" type="text" placeholder="Ex.: troque seu avatar para um robô roxo com óculos">
+        <button id="btnAvatarAsk" class="primary">Pedir</button>
+      </div>
+    </label>
+    <p class="hint">Estilos prontos (toque para aplicar):</p>
+    <div id="avatarPresets" class="avatar-presets"></div>
+    <label>Ou use uma foto sua como meu avatar
+      <input id="avatarUpload" type="file" accept="image/*">
+    </label>
+    <p class="hint">Fica salvo neste aparelho. Para voltar ao original, peça: “volte seu avatar ao normal”.</p>
+  </div>
+</div>
+
+<!-- estado de trabalho do agente -->
+<div id="agentWorking" class="agent-working" hidden>
+  <span class="agent-avatar mini js-avatar working-orb"></span>
+  <span id="agentWorkingText">Pensando…</span>
+  <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+</div>
 
 <nav id="steps">
   <button data-step="1" class="on">1. Briefing</button>
@@ -66,7 +100,7 @@
   <!-- PASSO 2: GRILL-ME -->
   <section id="step-2" hidden>
     <h2>Grill-me</h2>
-    <p class="hint">A IA entrevista você até não restar dúvida antes de gerar. Pode pular se o briefing já estiver completo.</p>
+    <p class="hint">A IA entrevista você até não restar dúvida antes de gerar. Pode pular se o briefing já estiver completo. Dica: dá para pedir “troque seu avatar para um gato de óculos” aqui no chat, e ele troca na hora.</p>
     <div id="grillChat" class="chat"></div>
     <div class="chat-input">
       <input id="grillInput" type="text" placeholder="Responda à IA...">
@@ -83,6 +117,7 @@
     <label>Prompt visual do Canva IA (editable)
       <textarea id="fDesignPrompt" rows="3" placeholder="Deixe vazio para a IA criar. Ex.: painel científico limpo, verde-água, tipografia grande."></textarea>
     </label>
+    <p class="hint">☁️ A geração roda na nuvem (Vercel), não neste aparelho: pode fechar o app ou desligar o celular/laptop que o trabalho continua lá. Ao reabrir, ele retoma sozinho.</p>
     <div class="row">
       <button id="btnGenerate" class="primary">Gerar estrutura do carrossel</button>
     </div>
@@ -110,7 +145,7 @@
     <h3>Editar (a IA ajusta o design pelo Canva)</h3>
     <div id="editChat" class="chat"></div>
     <div class="chat-input">
-      <input id="editInput" type="text" placeholder="Ex.: troque o texto do slide 2, use as fotos clínicas...">
+      <input id="editInput" type="text" placeholder="Ex.: troque o texto do slide 2 · ou: mude seu avatar para um panda...">
       <button id="editSend">Enviar edição</button>
     </div>
   </section>
@@ -120,7 +155,7 @@
 <div id="settings" class="modal" hidden>
   <div class="modal-card">
     <h2>Configurações</h2>
-    <p class="hint">As chaves ficam salvas apenas neste dispositivo (localStorage) e vão direto para os servidores de cada IA.</p>
+    <p class="hint">As chaves ficam salvas apenas neste dispositivo (localStorage) e vão direto para os servidores de cada IA. Para usar de qualquer aparelho, sem colar chave em cada um, cadastre as mesmas chaves como variáveis de ambiente na Vercel (<code>OPENROUTER_API_KEY</code>, <code>MISTRAL_API_KEY</code>, <code>GEMINI_API_KEY</code>, <code>CANVA_ACCESS_TOKEN</code>): aí o app funciona com celular/laptop desligados e em qualquer dispositivo.</p>
     <label>Canva — token de acesso (Canva Connect)
       <input id="kCanva" type="password" placeholder="Token OAuth do Canva">
     </label>
