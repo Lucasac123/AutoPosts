@@ -146,4 +146,4 @@ async function runSwarm(keys, messages, opts = {}) {
   return { ...ok[escolha], swarm: true, swarmModels: ok.map((o) => o.model) };
 }
 
-module.exports = { runWithFallback, runSwarm, buildCandidates };
+module.exports = { runWithFallback, runSwarm, buildCandidates, callModel };

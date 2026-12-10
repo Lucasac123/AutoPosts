@@ -53,6 +53,7 @@ $("#btnTest").onclick = async () => {
 // ---------- chamadas de API ----------
 async function api(url, body, keysOverride) {
   const keys = keysOverride || state.keys;
+  if (body.allowSearch === undefined && state.brief) body.allowSearch = !!state.brief.web;
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(keys.openrouter ? { "X-OpenRouter-Key": keys.openrouter } : {}), ...(keys.mistral ? { "X-Mistral-Key": keys.mistral } : {}), ...(keys.gemini ? { "X-Gemini-Key": keys.gemini } : {}) },
@@ -93,7 +94,7 @@ $("#fFiles").onchange = (e) => {
 $("#btnToGrill").onclick = () => {
   state.brief = {
     size: $("#fSize").value, slides: +$("#fSlides").value, reasoning: $("#fReasoning").value,
-    swarm: $("#fSwarm").checked, text: $("#fBrief").value.trim(), files: state.files.map((f) => f.name),
+    swarm: $("#fSwarm").checked, web: $("#fWeb").checked, text: $("#fBrief").value.trim(), files: state.files.map((f) => f.name),
   };
   grillIntro();
   goStep(2);
@@ -103,6 +104,10 @@ $("#btnToGrill").onclick = () => {
 const AGENT_SYSTEM = `Você é um agente coordenador de carrosséis científicos para Instagram (odontologia, público de pacientes e estudantes).
 Fluxo: (1) faça um "grill-me": faça até 5 perguntas essenciais, uma por vez, para fechar o briefing — público, tom, dados do painel, CTA, estilo visual.
 (2) Quando o briefing estiver completo, diga "BRIEFING FECHADO" e resuma em até 6 linhas.
+Se puder pesquisar na web, e precisar de um dado, fonte ou atualização, responda SOMENTE com uma linha no formato:
+SEARCH: <consulta>
+Você receberá os resultados e poderá continuar.
+Quando der uma recomendação importante, estimativa ou interpretação de dados clínicos, inclua ao final uma linha "Checagem:" com 1 frase: o que você assumiu sem verificar e como confirmar (ex.: conferir o painel, verificar fonte).
 Seja direto, educativo e acessível. Português do Brasil.`;
 
 function bubble(chatEl, text, who) {
@@ -133,7 +138,8 @@ async function grillSend() {
         { role: "user", content: `Briefing: ${JSON.stringify(state.brief)}. Conversa até agora:\n${state.grillLog.map((m) => (m.role === "user" ? "Usuário: " : "Você: ") + (m.content)).join("\n")}` }],
     });
     state.grillLog.push({ role: "assistant", content: r.text });
-    bubble($("#grillChat"), r.text + `\n— ${r.model}${r.swarm ? " (swarm)" : ""}`, "ai");
+    const web = r.searches && r.searches.length ? `\n(buscou na web: ${r.searches.map((s) => s.query).join("; ")})` : "";
+    bubble($("#grillChat"), r.text + web + `\n— ${r.model}${r.swarm ? " (swarm)" : ""}`, "ai");
     $("#modelBadge").textContent = `IA ativa: ${r.model}${r.swarm ? " · swarm" : ""}`;
   } catch (e) { bubble($("#grillChat"), "Falha: " + e.message, "ai"); }
   btn.disabled = false;
